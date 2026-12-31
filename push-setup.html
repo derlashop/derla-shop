@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aktifkan Notifikasi Derla Shop</title>
+<style>
+body{font-family:Arial,sans-serif;background:#faf8f4;color:#27251f;padding:20px;max-width:500px;margin:auto}
+main{background:white;padding:22px;border-radius:15px;margin-top:30px}
+input,button{box-sizing:border-box;width:100%;padding:13px;margin:10px 0;border-radius:9px;font-size:15px}
+input{border:1px solid #ddd}
+button{background:#27251f;color:white;border:0}
+p{line-height:1.5;color:#666}
+</style>
+</head>
+<body>
+<main>
+<h2>Notifikasi Chat Derla Shop</h2>
+<p>Aktifkan notifikasi agar pesan pelanggan bisa masuk ke HP admin meskipun halaman toko ditutup.</p>
+
+<label>Kunci VAPID Public Key</label>
+<input id="vapid" placeholder="Tempel VAPID PUBLIC KEY di sini">
+
+<button id="aktifkan">Aktifkan Notifikasi</button>
+<p id="status">Menunggu aktivasi.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const URL='https://iwkdsgaookxxjcddotrf.supabase.co';
+const KEY='sb_publishable_rHe8B5UNwfBb8e7jwtL9Xw_XQMR0fWs';
+const sb=window.supabase.createClient(URL,KEY);
+
+function ubahKunci(s){
+  const padding='='.repeat((4-s.length%4)%4);
+  const raw=atob((s+padding).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+
+document.getElementById('aktifkan').onclick=async()=>{
+ const status=document.getElementById('status');
+ const button=document.getElementById('aktifkan');
+ try{
+  button.disabled=true;
+  status.textContent='Memeriksa login admin...';
+
+  const {data,error}=await sb.auth.getSession();
+  if(error||!data.session){
+   status.textContent='Silakan login admin terlebih dahulu di halaman toko, lalu buka halaman ini kembali.';
+   button.disabled=false;
+   return;
+  }
+
+  const publicKey=document.getElementById('vapid').value.trim();
+  if(!publicKey){
+   status.textContent='Masukkan VAPID PUBLIC KEY terlebih dahulu.';
+   button.disabled=false;
+   return;
+  }
+
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){
+   status.textContent='Browser ini belum mendukung notifikasi push.';
+   button.disabled=false;
+   return;
+  }
+
+  status.textContent='Meminta izin notifikasi...';
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted'){
+   status.textContent='Izin notifikasi belum diberikan. Aktifkan izin notifikasi untuk situs ini di Chrome.';
+   button.disabled=false;
+   return;
+  }
+
+  status.textContent='Menghubungkan HP ke notifikasi...';
+  const registration=await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription){
+   subscription=await registration.pushManager.subscribe({
+    userVisibleOnly:true,
+    applicationServerKey:ubahKunci(publicKey)
+   });
+  }
+
+  status.textContent='Menyimpan perangkat admin...';
+  const response=await fetch(URL+'/functions/v1/chat-push-notify',{
+   method:'POST',
+   headers:{
+    'Content-Type':'application/json',
+    'apikey':KEY,
+    'Authorization':'Bearer '+data.session.access_token
+   },
+   body:JSON.stringify({
+    action:'subscribe',
+    subscription:subscription.toJSON()
+   })
+  });
+
+  const result=await response.json();
+  if(!response.ok) throw new Error(result.error||'Gagal menyimpan perangkat.');
+
+  status.textContent='Berhasil! HP ini sudah terdaftar untuk menerima notifikasi chat Derla Shop.';
+ }catch(e){
+  status.textContent='Gagal: '+e.message;
+  button.disabled=false;
+ }
+};
+</script>
+</body>
+</html>
