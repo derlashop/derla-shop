@@ -52,7 +52,7 @@ tombol.addEventListener('click',async()=>{
  try{
   statusEl.textContent='Menghubungkan layanan...';
   await loadSupabase();
-  const sb=window.supabase.createClient(URL,KEY);
+  const sb=window.supabase.createClient(SUPABASE_URL,KEY);
 
   statusEl.textContent='Memeriksa login admin...';
   const {data,error}=await sb.auth.getSession();
@@ -81,7 +81,7 @@ tombol.addEventListener('click',async()=>{
   }
 
   statusEl.textContent='Menyimpan perangkat admin...';
-  const response=await fetch(URL+'/functions/v1/chat-push-notify',{
+  const response=await fetch(SUPABASE_URL+'/functions/v1/chat-push-notify',{
    method:'POST',
    headers:{
     'Content-Type':'application/json',
