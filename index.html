@@ -33,6 +33,17 @@
   min-height: 45px;
   border-radius: 10px;
 }
+
+#products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#products > * {
+  min-width: 0;
+}
+
 </style></head><body>
 <header class="top">
   <div class="brand" style="display:flex;align-items:center;gap:12px">
